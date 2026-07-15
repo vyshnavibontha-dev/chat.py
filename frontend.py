@@ -1,65 +1,57 @@
-import os
-from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from fastapi import FastAPI, HTTPException, Body
 from google import genai
-from dotenv import load_dotenv
 
-load_dotenv()
-
-app = FastAPI(title="AI Code Explainer API")
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+# Replace with your own Gemini API key
+client = genai.Client(
+    api_key="AQ.Ab8RN6KnlzzaPxp4a6YmfbR6n5KTA87KLoYQY49CUB760wzplg"
 )
 
-# Gemini client
-client = genai.Client(api_key=os.getenv("AQ.Ab8RN6KnlzzaPxp4a6YmfbR6n5KTA87KLoYQY49CUB760wzplg"))
-
-
-class CodeRequest(BaseModel):
-    code: str
-    language: str = "auto"
-
+app = FastAPI(
+    title="Python Code Explainer API",
+    description="Explains Python code line by line using Gemini",
+    version="1.0"
+)
 
 @app.get("/")
 def home():
-    return {"message": "AI Code Explainer Backend is Running!"}
-
+    return {
+        "message": "Python Code Explainer API Running"
+    }
 
 @app.post("/explain")
-def explain_code(request: CodeRequest):
+def explain_code(code: str = Body(..., media_type="text/plain")):
+
+    prompt = f"""
+You are an expert Python tutor.
+
+Explain the following Python code line by line.
+
+Rules:
+1. Explain every line separately.
+2. Mention what each variable stores.
+3. Explain loops if present.
+4. Explain functions if present.
+5. Explain conditions if present.
+6. Use simple English.
+7. Number the explanations according to the code lines.
+
+Python Code:
+
+{code}
+"""
+
     try:
-        prompt = f"""
-        You are an expert programming tutor.
-
-        Explain the following {request.language} code in a simple,
-        beginner-friendly way.
-
-        Code:
-        {request.code}
-
-        Provide:
-        1. Overall purpose of the code
-        2. Step-by-step explanation
-        3. Important functions or concepts used
-        4. Expected output
-        """
-
         response = client.models.generate_content(
             model="gemini-2.5-flash",
             contents=prompt
         )
 
         return {
-            "success": True,
-            "language": request.language,
             "explanation": response.text
         }
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(
+            status_code=500,
+            detail=str(e)
+        )
